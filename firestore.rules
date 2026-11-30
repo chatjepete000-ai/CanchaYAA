@@ -530,7 +530,8 @@ service cloud.firestore {
           || validPreferredLocation(request.resource.data.preferredLocation)
         );
 
-      allow delete: if false;
+      // Eliminar la cuenta: cada quien borra solo su propio perfil.
+      allow delete: if isOwner(userId);
     }
 
     // ============================================================
@@ -1024,6 +1025,34 @@ service cloud.firestore {
             'lastPlayerJoinCodeId',
             'updatedAt'
           ]);
+
+      // ----------------------------------------------------------
+      // SALIR DEL EQUIPO
+      // ----------------------------------------------------------
+      //
+      // Un jugador o encargado se quita a sí mismo (y a nadie más)
+      // de playerUserIds o managerUserIds.
+      // ----------------------------------------------------------
+
+      allow update: if isSignedIn()
+        && (request.auth.uid in resource.data.playerUserIds
+          || request.auth.uid in resource.data.managerUserIds)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['playerUserIds', 'managerUserIds', 'updatedAt'])
+        && request.resource.data.playerUserIds is list
+        && request.resource.data.managerUserIds is list
+        && !(request.auth.uid in request.resource.data.playerUserIds)
+        && !(request.auth.uid in request.resource.data.managerUserIds)
+        && resource.data.playerUserIds.toSet()
+          .difference(request.resource.data.playerUserIds.toSet())
+          .difference([request.auth.uid].toSet()).size() == 0
+        && request.resource.data.playerUserIds.toSet()
+          .difference(resource.data.playerUserIds.toSet()).size() == 0
+        && resource.data.managerUserIds.toSet()
+          .difference(request.resource.data.managerUserIds.toSet())
+          .difference([request.auth.uid].toSet()).size() == 0
+        && request.resource.data.managerUserIds.toSet()
+          .difference(resource.data.managerUserIds.toSet()).size() == 0;
 
       // ----------------------------------------------------------
       // ELIMINAR EQUIPO
@@ -1786,6 +1815,33 @@ service cloud.firestore {
           /databases/$(database)/documents/teams/$(resource.data.teamId)
         );
 
+      // ----------------------------------------------------------
+      // SALIR DEL EQUIPO (o eliminar la cuenta)
+      // ----------------------------------------------------------
+      //
+      // El propio usuario termina su asignación activa. En el mismo
+      // batch debe quitarse de la lista del equipo (teams). Queda
+      // como historial con status finished.
+      // ----------------------------------------------------------
+
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == 'active'
+        && request.resource.data.status == 'finished'
+        && request.resource.data.finishedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['status', 'finishedAt', 'updatedAt'])
+        && (
+          !existsAfter(/databases/$(database)/documents/teams/$(resource.data.teamId))
+          || (
+            !(request.auth.uid in getAfter(/databases/$(database)/documents/teams/$(resource.data.teamId)).data.playerUserIds)
+            && !(request.auth.uid in getAfter(/databases/$(database)/documents/teams/$(resource.data.teamId)).data.managerUserIds)
+          )
+        );
+
       allow delete: if false;
     }
 
@@ -2270,9 +2326,10 @@ allow read: if isSignedIn();
             'readAt'
           ]);
 
-      // Las notificaciones forman parte del historial de la cuenta
-      // y no se eliminan desde el cliente.
-      allow delete: if false;
+      // Solo el destinatario borra sus propios avisos (al eliminar su
+      // cuenta). Nadie puede borrar los de otra persona.
+      allow delete: if isSignedIn()
+        && resource.data.recipientUserId == request.auth.uid;
     }    
 
 

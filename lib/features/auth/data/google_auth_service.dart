@@ -5,6 +5,10 @@ import 'package:google_sign_in/google_sign_in.dart';
 class GoogleAuthService {
   static Future<void>? _initialization;
 
+  /// google_sign_in 7 exige inicializar una sola vez por app.
+  static Future<void> ensureInitialized() =>
+      _initialization ??= GoogleSignIn.instance.initialize();
+
   Future<void> signIn() async {
     final auth = FirebaseAuth.instance;
     if (kIsWeb) {
@@ -21,7 +25,7 @@ class GoogleAuthService {
     }
 
     final google = GoogleSignIn.instance;
-    await (_initialization ??= google.initialize());
+    await ensureInitialized();
     final account = await google.authenticate();
     final token = account.authentication.idToken;
     if (token == null || token.isEmpty) {

@@ -78,7 +78,8 @@ await check(await send('p1',reminder('p1','sched_x')),false,'reminder key must b
 await check(await request(`/notifications/m_sched_1_p1`,'p1',null,'GET'),true,'recipient reads own notice');
 await check(await request(`/notifications/m_sched_1_p1`,'p2',null,'GET'),false,'others cannot read it');
 await check(await commit('p1',[write('notifications/m_sched_1_p1',{isRead:true},['isRead'],['readAt'])]),true,'recipient marks as read');
-await check(await commit('p1',[{delete:path('notifications/m_sched_1_p1')}]),false,'notices cannot be deleted');
+await check(await commit('p2',[{delete:path('notifications/m_sched_1_p1')}]),false,'others cannot delete a notice');
+await check(await commit('p1',[{delete:path('notifications/m_sched_1_p1')}]),true,'recipient can delete own notice (account deletion)');
 
 // 4) Suspensión o cancelación (clima u otro motivo).
 await check(await send('admin',notice({type:'match_postponed',eventKey:'susp_1'})),true,'admin notifies a suspension');

@@ -868,12 +868,78 @@ class _PlayerTeamCard
                     ),
                   ),
                 ],
+
+                Align(
+                  alignment:
+                      Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => _confirmLeave(
+                      context,
+                      team?.name ?? 'este equipo',
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor:
+                          colors.error,
+                    ),
+                    icon: const Icon(
+                      CupertinoIcons
+                          .square_arrow_left,
+                      size: 18,
+                    ),
+                    label: const Text(
+                      'Salir del equipo',
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
         );
       },
     );
+  }
+
+  Future<void> _confirmLeave(
+    BuildContext context,
+    String teamName,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Salir del equipo'),
+        content: Text(
+          '¿Quieres salir de $teamName? Dejarás de ver su calendario y '
+          'alineación. Para volver necesitarás un código nuevo del encargado.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Salir'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      await repository.leaveTeam(assignment);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Saliste de $teamName.')),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo salir del equipo. Inténtalo de nuevo.'),
+        ),
+      );
+    }
   }
 }
 

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../profile/domain/user_profile.dart';
+import 'delete_account_screen.dart';
+import 'privacy_notice_screen.dart';
 import '../data/account_security_repository.dart';
 
 const Color _settingsGreen = Color(0xFF0E9F57);
@@ -842,6 +844,48 @@ class _AccountSettingsScreenState
                       },
                     );
                   },
+                ),
+
+                const SizedBox(
+                  height: 28,
+                ),
+
+                const _SettingsSectionTitle(
+                  title: 'PRIVACIDAD',
+                ),
+
+                const SizedBox(
+                  height: 12,
+                ),
+
+                _SettingsCard(
+                  children: [
+                    _SettingsRow(
+                      icon: CupertinoIcons.lock_shield,
+                      title: 'Aviso de privacidad',
+                      value: 'Ver',
+                      subtitle: 'Qué datos guardamos y para qué',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PrivacyNoticeScreen(),
+                        ),
+                      ),
+                    ),
+                    _SettingsDivider(
+                      colors: colors,
+                    ),
+                    _SettingsRow(
+                      icon: CupertinoIcons.trash,
+                      title: 'Eliminar cuenta',
+                      value: 'Eliminar',
+                      subtitle: 'Borra tu cuenta y tus datos',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const DeleteAccountScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
 
                 const SizedBox(

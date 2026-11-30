@@ -1284,6 +1284,22 @@ class TeamRepository {
   // y updatedAt de la asignación activa del propio jugador.
   // ============================================================
 
+  /// El usuario actual sale del equipo de [assignment].
+  Future<void> leaveTeam(TeamAssignment assignment) async {
+    final user = _auth.currentUser;
+
+    if (user == null || assignment.userId != user.uid) {
+      throw StateError('Solo puedes salir de tus propios equipos.');
+    }
+
+    await leaveTeamBatch(
+      firestore: _firestore,
+      uid: user.uid,
+      assignmentId: assignment.id,
+      teamId: assignment.teamId,
+    );
+  }
+
   Future<void> updateMyAssignmentPhoto({
     required String assignmentId,
     required String photoUrl,
@@ -1311,4 +1327,39 @@ class TeamRepository {
       },
     );
   }
+}
+
+/// Sale de un equipo: termina la asignación y quita al usuario de
+/// las listas del equipo, en un solo batch (lo exige firestore.rules).
+Future<void> leaveTeamBatch({
+  required FirebaseFirestore firestore,
+  required String uid,
+  required String assignmentId,
+  required String teamId,
+}) async {
+  final batch = firestore.batch();
+
+  if (teamId.isNotEmpty) {
+    final teamRef = firestore.collection('teams').doc(teamId);
+    final team = await teamRef.get();
+
+    if (team.exists) {
+      batch.update(teamRef, <String, dynamic>{
+        'playerUserIds': FieldValue.arrayRemove(<String>[uid]),
+        'managerUserIds': FieldValue.arrayRemove(<String>[uid]),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  batch.update(
+    firestore.collection('teamAssignments').doc(assignmentId),
+    <String, dynamic>{
+      'status': 'finished',
+      'finishedAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    },
+  );
+
+  await batch.commit();
 }

@@ -1,5 +1,7 @@
 # Semana 1 · Base compartida (T01 y T02)
 
+> **Nota (30 nov 2026):** este documento describe la base inicial (v0.1). El estado actual del proyecto (v1.0.0) está en el `README.md` y en los documentos `SEMANA_*.md` posteriores. T01 quedó cubierto: el APK compila (`flutter build apk`) y CI corre el análisis y las pruebas en cada push.
+
 ## Objetivo
 Tener una base compartida de CanchaYA que pueda compilarse en Android, con navegación inicial, repositorio organizado y una estrategia de datos preparada para evolucionar de local a nube.
 

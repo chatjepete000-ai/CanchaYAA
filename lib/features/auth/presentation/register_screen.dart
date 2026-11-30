@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../profile/data/profile_repository.dart';
+import '../../settings/presentation/privacy_notice_screen.dart';
 import '../domain/auth_validators.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -550,7 +551,29 @@ class _RegisterScreenState
           ),
 
           const SizedBox(
-            height: 14,
+            height: 10,
+          ),
+
+          Center(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PrivacyNoticeScreen(),
+                ),
+              ),
+              child: const Text(
+                'Al crear tu cuenta aceptas el Aviso de privacidad',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(
+            height: 8,
           ),
 
           Container(
