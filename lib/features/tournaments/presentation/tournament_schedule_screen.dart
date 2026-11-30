@@ -11,6 +11,7 @@ import '../data/tournament_schedule_repository.dart';
 import '../domain/round_robin_generator.dart';
 import '../domain/match_status.dart';
 import 'match_result_screen.dart';
+import 'match_events_screen.dart';
 import 'match_status_sheet.dart';
 
 class TournamentScheduleScreen extends StatefulWidget {
@@ -1479,9 +1480,43 @@ class _SavedMatchTile extends StatelessWidget {
   // cancha u horario, recibir resultado, suspenderse o cancelarse.
   // Uno suspendido se reprograma o se cancela. Uno cancelado ya no
   // cambia.
+  void _openEvents(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MatchEventsScreen(match: match, canEdit: true),
+      ),
+    );
+  }
+
   Future<void> _showOptions(BuildContext context) async {
     if (match.isCompleted) {
-      _openResult(context);
+      final option = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(CupertinoIcons.sportscourt),
+                title: const Text('Ver o corregir resultado'),
+                onTap: () => Navigator.pop(sheetContext, 'result'),
+              ),
+              ListTile(
+                leading: const Icon(CupertinoIcons.list_bullet),
+                title: const Text('Goles, tarjetas y cambios'),
+                onTap: () => Navigator.pop(sheetContext, 'events'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (!context.mounted) return;
+
+      if (option == 'result') _openResult(context);
+      if (option == 'events') _openEvents(context);
       return;
     }
 
@@ -1521,6 +1556,12 @@ class _SavedMatchTile extends StatelessWidget {
                 title: const Text('Capturar resultado'),
                 onTap: () => Navigator.pop(sheetContext, 'result'),
               ),
+            if (match.canRecordResult)
+              ListTile(
+                leading: const Icon(CupertinoIcons.list_bullet),
+                title: const Text('Goles, tarjetas y cambios'),
+                onTap: () => Navigator.pop(sheetContext, 'events'),
+              ),
             if (!match.isPostponed)
               ListTile(
                 leading: const Icon(CupertinoIcons.cloud_rain),
@@ -1556,6 +1597,8 @@ class _SavedMatchTile extends StatelessWidget {
         _openSchedule(context);
       case 'result':
         _openResult(context);
+      case 'events':
+        _openEvents(context);
       case 'suspend':
         await showMatchStatusSheet(context, match: match, cancel: false);
       case 'cancel':

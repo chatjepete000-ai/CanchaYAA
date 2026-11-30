@@ -1869,6 +1869,60 @@ service cloud.firestore {
     }
 
     // ============================================================
+    // EVENTOS DEL PARTIDO (goles, tarjetas y cambios)
+    // ============================================================
+    //
+    // Los lee cualquier usuario con sesión (como los resultados).
+    // Solo el administrador de la liga del partido los crea o los
+    // borra para corregir. No se editan: se borra y se vuelve a crear.
+    // ============================================================
+
+    function validMatchEvent(data) {
+      let game = get(/databases/$(database)/documents/tournamentMatches/$(data.matchId)).data;
+      return data.keys().hasAll(['tournamentId', 'leagueId', 'matchId', 'teamId',
+          'type', 'minute', 'playerName', 'playerUserId', 'playerInName',
+          'createdByUserId', 'createdAt'])
+        && data.keys().hasOnly(['tournamentId', 'leagueId', 'matchId', 'teamId',
+          'type', 'minute', 'playerName', 'playerUserId', 'playerInName',
+          'createdByUserId', 'createdAt'])
+        && data.matchId is string
+        && exists(/databases/$(database)/documents/tournamentMatches/$(data.matchId))
+        && data.tournamentId == game.tournamentId
+        && data.leagueId == game.leagueId
+        && game.status in ['scheduled', 'completed']
+        && data.teamId in [game.homeTeamId, game.awayTeamId]
+        && data.type in ['goal', 'penalty_goal', 'own_goal', 'yellow', 'red', 'sub']
+        && data.minute is int
+        && data.minute >= 0
+        && data.minute <= 130
+        && data.playerName is string
+        && data.playerName.size() > 0
+        && data.playerName.size() <= 60
+        && data.playerUserId is string
+        && data.playerUserId.size() <= 128
+        && data.playerInName is string
+        && data.playerInName.size() <= 60
+        && (data.type == 'sub') == (data.playerInName.size() > 0)
+        && data.createdByUserId == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    match /matchEvents/{eventId} {
+
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.leagueId is string
+        && isLeagueAdmin(request.resource.data.leagueId)
+        && validMatchEvent(request.resource.data);
+
+      allow delete: if isSignedIn()
+        && isLeagueAdmin(resource.data.leagueId);
+
+      allow update: if false;
+    }
+
+    // ============================================================
     // PARTIDOS DE TORNEO (CALENDARIO ROUND-ROBIN)
     // ============================================================
 

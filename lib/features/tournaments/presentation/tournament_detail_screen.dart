@@ -13,6 +13,10 @@ import '../domain/standings_calculator.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../../teams/data/team_repository.dart';
+import '../data/match_event_repository.dart';
+import '../domain/match_event.dart';
+import 'match_events_screen.dart';
+import 'widgets/tournament_stats_view.dart';
 import 'public_team_profile_screen.dart';
 import 'widgets/tournament_widgets.dart';
 
@@ -50,6 +54,10 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
   late final Stream<List<PublicTeam>> _publicTeams = _publicTeamRepository
       .watchAllTeams();
 
+  late final Stream<List<MatchEvent>> _events = Firebase.apps.isEmpty
+      ? Stream<List<MatchEvent>>.value(const <MatchEvent>[])
+      : MatchEventRepository().watchForTournament(widget.tournament.id);
+
   /// Equipos del usuario (jugador o encargado) para resaltarlos.
   late final Stream<Set<String>> _myTeamIds = Firebase.apps.isEmpty
       ? Stream<Set<String>>.value(const <String>{})
@@ -63,7 +71,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
     final tournament = widget.tournament;
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -79,6 +87,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
               Tab(text: 'Resultados'),
               Tab(text: 'Tabla'),
               Tab(text: 'Equipos'),
+              Tab(text: 'Estadísticas'),
             ],
           ),
         ),
@@ -150,6 +159,10 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                           matches: matches,
                           teams: teams,
                           myTeamIds: mine,
+                        ),
+                        _StatsTab(
+                          events: _events,
+                          teams: teams,
                         ),
                       ],
                     );
@@ -323,12 +336,29 @@ class _CalendarTab extends StatelessWidget {
                   match: match,
                   teams: teams,
                   highlighted: _isMine(match, myTeamIds),
+                  onTap: () => _openEvents(context, match, teams),
                 ),
             ],
           ),
       ],
     );
   }
+}
+
+void _openEvents(
+  BuildContext context,
+  TeamMatchSummary match,
+  Map<String, PublicTeam> teams,
+) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => MatchEventsScreen(
+        match: matchRecordFromSummary(match),
+        homeName: teamDisplayName(teams, match.homeTeamId, match.homeTeamName),
+        awayName: teamDisplayName(teams, match.awayTeamId, match.awayTeamName),
+      ),
+    ),
+  );
 }
 
 bool _isMine(TeamMatchSummary match, Set<String> myTeamIds) =>
@@ -397,6 +427,7 @@ class _ResultsTab extends StatelessWidget {
             match: match,
             teams: teams,
             highlighted: _isMine(match, myTeamIds),
+            onTap: () => _openEvents(context, match, teams),
           ),
       ],
     );
@@ -701,6 +732,42 @@ class _TeamsTab extends StatelessWidget {
     }
 
     return lines.join('\n');
+  }
+}
+
+// ================================================================
+// ESTADÍSTICAS (goleadores y tarjetas, desde los eventos)
+// ================================================================
+
+class _StatsTab extends StatelessWidget {
+  const _StatsTab({required this.events, required this.teams});
+
+  final Stream<List<MatchEvent>> events;
+  final Map<String, PublicTeam> teams;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<MatchEvent>>(
+      stream: events,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const _CenteredMessage(
+            icon: CupertinoIcons.exclamationmark_triangle,
+            title: 'No se pudieron cargar las estadísticas',
+            message: 'Revisa tu conexión e inténtalo de nuevo.',
+          );
+        }
+
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        return TournamentStatsView(
+          events: snapshot.data!,
+          teams: teams,
+        );
+      },
+    );
   }
 }
 

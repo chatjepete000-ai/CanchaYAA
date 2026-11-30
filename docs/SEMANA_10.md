@@ -117,3 +117,54 @@ En **Torneos → detalle → Equipos**, tocar un equipo abre su ficha:
 2. Encargado: Alineación → Exportar → la imagen lleva el escudo.
 3. Jugador: Torneos → su torneo: sus partidos aparecen con "Tu equipo".
 4. Torneos → Equipos → tocar un rival: se ve su ficha sin datos de los jugadores.
+
+## Parte 3 · Eventos del partido y estadísticas
+
+### Eventos (goles, tarjetas y cambios)
+
+- **Administrador:** en Admin → calendario, al tocar un partido aparece **Goles, tarjetas y cambios**. Abre el resumen del partido con el botón **Agregar evento**:
+  - elige el equipo y el tipo: Gol, Gol de penal, Autogol, Tarjeta amarilla, Tarjeta roja o Cambio;
+  - escribe el minuto (0 a 130);
+  - elige al jugador entre los de la plantilla o escribe el nombre. En un cambio, también quién entra.
+- Si los goles capturados no coinciden con el marcador publicado, aparece un aviso para revisarlo.
+- Un evento mal capturado se borra y se vuelve a agregar. No se editan.
+- **Todos los demás:** en Torneos → detalle, tocar cualquier partido abre su resumen en solo lectura.
+- **Autogol:** se anota al equipo que se beneficia, con el nombre del rival que lo hizo. No cuenta para el goleador.
+- Al regenerar el calendario se borran también los eventos de los partidos eliminados.
+
+Colección nueva `matchEvents/{id}`:
+
+| Campo | Contenido |
+|---|---|
+| `tournamentId`, `leagueId`, `matchId`, `teamId` | A qué partido y equipo pertenece |
+| `type` | `goal`, `penalty_goal`, `own_goal`, `yellow`, `red` o `sub` |
+| `minute` | Entero de 0 a 130 |
+| `playerName`, `playerUserId` | Quién anotó o recibió la tarjeta (`playerUserId` va vacío si el jugador no está en CanchaYA) |
+| `playerInName` | Quién entra; solo en cambios |
+| `createdByUserId`, `createdAt` | Quién lo capturó y cuándo |
+
+Reglas: cualquier usuario con sesión los lee. Solo el administrador de la liga del partido los crea o los borra, y nadie los edita. El partido debe estar programado o finalizado, y el equipo debe ser uno de los dos que juegan.
+
+### Estadísticas
+
+Nueva pestaña **Estadísticas** en el detalle del torneo:
+
+- **Goleadores:** goles y goles de penal, sin autogoles. Muestra a los 15 primeros.
+- **Tarjetas:** ordenadas primero por rojas y luego por amarillas.
+
+Se calculan con los eventos capturados. Sin eventos, la pestaña explica cómo se llenan.
+
+### Pruebas
+
+| Prueba | Resultado |
+|---|---|
+| `flutter test` | 121 aprobadas (6 nuevas: validación, goleadores, tarjetas, resumen y estadísticas en 320 px) |
+| `firestore_match_events_rules_test.mjs` (nueva) | 21 casos |
+| `flutter build apk --debug` | Compila |
+
+### Guion en el teléfono
+
+1. Administrador: capturar el resultado 2-1 y agregar dos goles de un equipo y uno del otro, una amarilla y un cambio.
+2. Borrar un evento y volver a agregarlo.
+3. Jugador: Torneos → detalle → tocar el partido: ve el resumen y no puede agregar nada.
+4. Pestaña Estadísticas: aparecen el goleador y las tarjetas.

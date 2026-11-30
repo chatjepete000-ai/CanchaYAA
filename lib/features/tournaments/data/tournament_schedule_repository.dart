@@ -408,6 +408,16 @@ class TournamentScheduleRepository {
     final batch =
         _firestore.batch();
 
+    // Eventos (goles, tarjetas) de los partidos que se van a borrar.
+    final oldEvents = await _firestore
+        .collection('matchEvents')
+        .where('tournamentId', isEqualTo: cleanTournamentId)
+        .get();
+
+    for (final event in oldEvents.docs) {
+      batch.delete(event.reference);
+    }
+
     for (final doc
         in existingSnapshot.docs) {
       final bookingId = doc.data()['bookingId'] as String?;
