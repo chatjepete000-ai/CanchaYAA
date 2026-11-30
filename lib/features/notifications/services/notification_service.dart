@@ -457,6 +457,13 @@ class NotificationService {
       _showForegroundNotification(
     RemoteMessage message,
   ) async {
+    // Avisos de la bandeja enviados por la función de servidor
+    // (functions/): con la app abierta ya los muestra MatchAlertService
+    // al leer la bandeja, así que aquí se omiten para no duplicarlos.
+    if (message.data['source'] == 'inbox') {
+      return;
+    }
+
     final remoteNotification =
         message.notification;
 
