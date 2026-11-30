@@ -9,6 +9,11 @@ import '../../teams/domain/public_team.dart';
 import '../../teams/presentation/team_calendar_screen.dart';
 import '../domain/public_tournament.dart';
 import '../domain/standings_calculator.dart';
+
+import 'package:firebase_core/firebase_core.dart';
+
+import '../../teams/data/team_repository.dart';
+import 'public_team_profile_screen.dart';
 import 'widgets/tournament_widgets.dart';
 
 // ================================================================
@@ -26,37 +31,35 @@ import 'widgets/tournament_widgets.dart';
 // ================================================================
 
 class TournamentDetailScreen extends StatefulWidget {
-  const TournamentDetailScreen({
-    super.key,
-    required this.tournament,
-  });
+  const TournamentDetailScreen({super.key, required this.tournament});
 
   final PublicTournament tournament;
 
   @override
-  State<TournamentDetailScreen> createState() =>
-      _TournamentDetailScreenState();
+  State<TournamentDetailScreen> createState() => _TournamentDetailScreenState();
 }
 
-class _TournamentDetailScreenState
-    extends State<TournamentDetailScreen> {
+class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
   final TeamMatchRepository _matchRepository = TeamMatchRepository();
 
-  final PublicTeamRepository _publicTeamRepository =
-      PublicTeamRepository();
+  final PublicTeamRepository _publicTeamRepository = PublicTeamRepository();
 
-  late final Stream<List<TeamMatchSummary>> _matches =
-      _matchRepository.watchMatchesForTournament(
-    widget.tournament.id,
-  );
+  late final Stream<List<TeamMatchSummary>> _matches = _matchRepository
+      .watchMatchesForTournament(widget.tournament.id);
 
-  late final Stream<List<PublicTeam>> _publicTeams =
-      _publicTeamRepository.watchAllTeams();
+  late final Stream<List<PublicTeam>> _publicTeams = _publicTeamRepository
+      .watchAllTeams();
+
+  /// Equipos del usuario (jugador o encargado) para resaltarlos.
+  late final Stream<Set<String>> _myTeamIds = Firebase.apps.isEmpty
+      ? Stream<Set<String>>.value(const <String>{})
+      : TeamRepository()
+            .watchActiveAssignmentsForCurrentUser()
+            .map((list) => {for (final a in list) a.teamId})
+            .handleError((Object _) {});
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     final tournament = widget.tournament;
 
     return DefaultTabController(
@@ -91,9 +94,7 @@ class _TournamentDetailScreenState
             }
 
             if (!matchSnapshot.hasData) {
-              return const Center(
-                child: CircularProgressIndicator(),
-              );
+              return const Center(child: CircularProgressIndicator());
             }
 
             final matches = matchSnapshot.data!;
@@ -120,32 +121,39 @@ class _TournamentDetailScreenState
                     ),
                   ),
                   teamNames: {
-                    for (final team in teams.values)
-                      team.id: team.displayName,
+                    for (final team in teams.values) team.id: team.displayName,
                   },
                 );
 
-                return TabBarView(
-                  children: [
-                    _CalendarTab(
-                      tournament: tournament,
-                      matches: matches,
-                      teams: teams,
-                    ),
-                    _ResultsTab(
-                      matches: matches,
-                      teams: teams,
-                    ),
-                    _StandingsTab(
-                      rows: standings,
-                      teams: teams,
-                    ),
-                    _TeamsTab(
-                      rows: standings,
-                      matches: matches,
-                      teams: teams,
-                    ),
-                  ],
+                return StreamBuilder<Set<String>>(
+                  stream: _myTeamIds,
+                  builder: (context, mineSnapshot) {
+                    final mine = mineSnapshot.data ?? const <String>{};
+
+                    return TabBarView(
+                      children: [
+                        _CalendarTab(
+                          tournament: tournament,
+                          matches: matches,
+                          teams: teams,
+                          myTeamIds: mine,
+                        ),
+                        _ResultsTab(
+                          matches: matches,
+                          teams: teams,
+                          myTeamIds: mine,
+                        ),
+                        _StandingsTab(rows: standings, teams: teams),
+                        _TeamsTab(
+                          tournament: tournament,
+                          rows: standings,
+                          matches: matches,
+                          teams: teams,
+                          myTeamIds: mine,
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             );
@@ -161,18 +169,13 @@ class _TournamentDetailScreenState
 // ================================================================
 
 class _TournamentSummary extends StatelessWidget {
-  const _TournamentSummary({
-    required this.tournament,
-    required this.matches,
-  });
+  const _TournamentSummary({required this.tournament, required this.matches});
 
   final PublicTournament tournament;
   final List<TeamMatchSummary> matches;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
@@ -192,10 +195,7 @@ class _TournamentSummary extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            colors.primary,
-            colors.primary.withValues(alpha: 0.78),
-          ],
+          colors: [colors.primary, colors.primary.withValues(alpha: 0.78)],
         ),
         borderRadius: BorderRadius.circular(22),
       ),
@@ -212,14 +212,8 @@ class _TournamentSummary extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              _SummaryStat(
-                value: '${matches.length}',
-                label: 'Partidos',
-              ),
-              _SummaryStat(
-                value: '$played',
-                label: 'Jugados',
-              ),
+              _SummaryStat(value: '${matches.length}', label: 'Partidos'),
+              _SummaryStat(value: '$played', label: 'Jugados'),
               _SummaryStat(
                 value: '${matches.length - played}',
                 label: 'Pendientes',
@@ -233,18 +227,13 @@ class _TournamentSummary extends StatelessWidget {
 }
 
 class _SummaryStat extends StatelessWidget {
-  const _SummaryStat({
-    required this.value,
-    required this.label,
-  });
+  const _SummaryStat({required this.value, required this.label});
 
   final String value;
   final String label;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -279,26 +268,22 @@ class _CalendarTab extends StatelessWidget {
     required this.tournament,
     required this.matches,
     required this.teams,
+    this.myTeamIds = const <String>{},
   });
 
   final PublicTournament tournament;
   final List<TeamMatchSummary> matches;
   final Map<String, PublicTeam> teams;
+  final Set<String> myTeamIds;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
-    final pending =
-        matches.where((match) => !match.isCompleted).toList();
+  Widget build(BuildContext context) {
+    final pending = matches.where((match) => !match.isCompleted).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
       children: [
-        _TournamentSummary(
-          tournament: tournament,
-          matches: matches,
-        ),
+        _TournamentSummary(tournament: tournament, matches: matches),
         OutlinedButton.icon(
           onPressed: () {
             Navigator.of(context).push(
@@ -306,6 +291,7 @@ class _CalendarTab extends StatelessWidget {
                 builder: (_) => TeamCalendarScreen(
                   tournamentId: tournament.id,
                   title: tournament.name,
+                  highlightedTeamIds: myTeamIds,
                 ),
               ),
             );
@@ -318,7 +304,8 @@ class _CalendarTab extends StatelessWidget {
           const EmptyStateCard(
             icon: CupertinoIcons.calendar,
             title: 'Calendario sin publicar',
-            message: 'El administrador todavía no genera los partidos '
+            message:
+                'El administrador todavía no genera los partidos '
                 'de este torneo.',
           )
         else if (pending.isEmpty)
@@ -329,23 +316,26 @@ class _CalendarTab extends StatelessWidget {
           )
         else
           ..._groupByRound(pending).entries.expand(
-                (round) => [
-                  _SectionTitle(text: 'Jornada ${round.key}'),
-                  for (final match in round.value)
-                    TournamentMatchCard(
-                      match: match,
-                      teams: teams,
-                    ),
-                ],
-              ),
+            (round) => [
+              _SectionTitle(text: 'Jornada ${round.key}'),
+              for (final match in round.value)
+                TournamentMatchCard(
+                  match: match,
+                  teams: teams,
+                  highlighted: _isMine(match, myTeamIds),
+                ),
+            ],
+          ),
       ],
     );
   }
 }
 
-Map<int, List<TeamMatchSummary>> _groupByRound(
-  List<TeamMatchSummary> matches,
-) {
+bool _isMine(TeamMatchSummary match, Set<String> myTeamIds) =>
+    myTeamIds.contains(match.homeTeamId) ||
+    myTeamIds.contains(match.awayTeamId);
+
+Map<int, List<TeamMatchSummary>> _groupByRound(List<TeamMatchSummary> matches) {
   final rounds = <int, List<TeamMatchSummary>>{};
 
   for (final match in matches) {
@@ -354,9 +344,7 @@ Map<int, List<TeamMatchSummary>> _groupByRound(
 
   final sortedKeys = rounds.keys.toList()..sort();
 
-  return {
-    for (final key in sortedKeys) key: rounds[key]!,
-  };
+  return {for (final key in sortedKeys) key: rounds[key]!};
 }
 
 // ================================================================
@@ -367,25 +355,24 @@ class _ResultsTab extends StatelessWidget {
   const _ResultsTab({
     required this.matches,
     required this.teams,
+    this.myTeamIds = const <String>{},
   });
 
   final List<TeamMatchSummary> matches;
   final Map<String, PublicTeam> teams;
+  final Set<String> myTeamIds;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
-    final results = matches
-        .where((match) => match.isCompleted && match.hasResult)
-        .toList()
-      ..sort((a, b) {
-        final byDate = (b.startsAt ?? DateTime(2000)).compareTo(
-          a.startsAt ?? DateTime(2000),
-        );
-        if (byDate != 0) return byDate;
-        return b.roundNumber.compareTo(a.roundNumber);
-      });
+  Widget build(BuildContext context) {
+    final results =
+        matches.where((match) => match.isCompleted && match.hasResult).toList()
+          ..sort((a, b) {
+            final byDate = (b.startsAt ?? DateTime(2000)).compareTo(
+              a.startsAt ?? DateTime(2000),
+            );
+            if (byDate != 0) return byDate;
+            return b.roundNumber.compareTo(a.roundNumber);
+          });
 
     if (results.isEmpty) {
       return ListView(
@@ -394,7 +381,8 @@ class _ResultsTab extends StatelessWidget {
           EmptyStateCard(
             icon: CupertinoIcons.sportscourt,
             title: 'Aún no hay resultados',
-            message: 'Los marcadores aparecerán aquí cuando el '
+            message:
+                'Los marcadores aparecerán aquí cuando el '
                 'administrador los publique.',
           ),
         ],
@@ -408,6 +396,7 @@ class _ResultsTab extends StatelessWidget {
           TournamentMatchCard(
             match: match,
             teams: teams,
+            highlighted: _isMine(match, myTeamIds),
           ),
       ],
     );
@@ -419,10 +408,7 @@ class _ResultsTab extends StatelessWidget {
 // ================================================================
 
 class _StandingsTab extends StatelessWidget {
-  const _StandingsTab({
-    required this.rows,
-    required this.teams,
-  });
+  const _StandingsTab({required this.rows, required this.teams});
 
   final List<StandingRow> rows;
   final Map<String, PublicTeam> teams;
@@ -431,9 +417,7 @@ class _StandingsTab extends StatelessWidget {
   static const double _teamWidth = 150;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     if (rows.isEmpty) {
       return ListView(
         padding: const EdgeInsets.all(18),
@@ -441,7 +425,8 @@ class _StandingsTab extends StatelessWidget {
           EmptyStateCard(
             icon: CupertinoIcons.list_number,
             title: 'Tabla sin equipos',
-            message: 'La tabla aparecerá cuando se publique el '
+            message:
+                'La tabla aparecerá cuando se publique el '
                 'calendario del torneo.',
           ),
         ],
@@ -581,11 +566,15 @@ class _StandingsTab extends StatelessWidget {
 
 class _TeamsTab extends StatelessWidget {
   const _TeamsTab({
+    required this.tournament,
     required this.rows,
     required this.matches,
     required this.teams,
+    this.myTeamIds = const <String>{},
   });
 
+  final PublicTournament tournament;
+  final Set<String> myTeamIds;
   final List<StandingRow> rows;
   final List<TeamMatchSummary> matches;
   final Map<String, PublicTeam> teams;
@@ -593,24 +582,23 @@ class _TeamsTab extends StatelessWidget {
   TeamMatchSummary? _nextMatch(String teamId) {
     final now = DateTime.now();
 
-    final upcoming = matches
-        .where(
-          (match) =>
-              match.isScheduled &&
-              match.startsAt != null &&
-              match.startsAt!.isAfter(now) &&
-              (match.homeTeamId == teamId || match.awayTeamId == teamId),
-        )
-        .toList()
-      ..sort((a, b) => a.startsAt!.compareTo(b.startsAt!));
+    final upcoming =
+        matches
+            .where(
+              (match) =>
+                  match.isScheduled &&
+                  match.startsAt != null &&
+                  match.startsAt!.isAfter(now) &&
+                  (match.homeTeamId == teamId || match.awayTeamId == teamId),
+            )
+            .toList()
+          ..sort((a, b) => a.startsAt!.compareTo(b.startsAt!));
 
     return upcoming.isEmpty ? null : upcoming.first;
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     if (rows.isEmpty) {
       return ListView(
         padding: const EdgeInsets.all(18),
@@ -618,17 +606,17 @@ class _TeamsTab extends StatelessWidget {
           EmptyStateCard(
             icon: CupertinoIcons.person_3,
             title: 'Sin equipos todavía',
-            message: 'Los equipos aparecerán cuando se publique el '
+            message:
+                'Los equipos aparecerán cuando se publique el '
                 'calendario del torneo.',
           ),
         ],
       );
     }
 
-    final sortedByName = [...rows]..sort(
-        (a, b) => a.teamName.toLowerCase().compareTo(
-              b.teamName.toLowerCase(),
-            ),
+    final sortedByName = [...rows]
+      ..sort(
+        (a, b) => a.teamName.toLowerCase().compareTo(b.teamName.toLowerCase()),
       );
 
     return ListView(
@@ -637,7 +625,29 @@ class _TeamsTab extends StatelessWidget {
         for (final row in sortedByName)
           Card(
             margin: const EdgeInsets.only(bottom: 10),
+            shape: myTeamIds.contains(row.teamId)
+                ? RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.primary,
+                      width: 2,
+                    ),
+                  )
+                : null,
             child: ListTile(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PublicTeamProfileScreen(
+                    teamId: row.teamId,
+                    teamName: row.teamName,
+                    tournamentName: tournament.name,
+                    row: row.played == 0 ? null : row,
+                    matches: matches,
+                    teams: teams,
+                    isMyTeam: myTeamIds.contains(row.teamId),
+                  ),
+                ),
+              ),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 6,
@@ -647,9 +657,7 @@ class _TeamsTab extends StatelessWidget {
                 row.teamName,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
-              subtitle: Text(
-                _subtitle(row, teams[row.teamId]),
-              ),
+              subtitle: Text(_subtitle(row, teams[row.teamId])),
               trailing: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -701,23 +709,18 @@ class _TeamsTab extends StatelessWidget {
 // ================================================================
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({
-    required this.text,
-  });
+  const _SectionTitle({required this.text});
 
   final String text;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 10),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w900,
-            ),
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w900),
       ),
     );
   }
@@ -735,17 +738,11 @@ class _CenteredMessage extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(20),
-        child: EmptyStateCard(
-          icon: icon,
-          title: title,
-          message: message,
-        ),
+        child: EmptyStateCard(icon: icon, title: title, message: message),
       ),
     );
   }

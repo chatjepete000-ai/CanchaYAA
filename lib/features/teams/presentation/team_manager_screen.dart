@@ -11,6 +11,8 @@ import '../data/team_repository.dart';
 import '../domain/team_join_code.dart';
 import '../domain/team_models.dart';
 import 'team_lineup_screen.dart';
+import '../domain/team_uniform.dart';
+import 'widgets/team_uniform_widgets.dart';
 import 'team_roster_screen.dart';
 
 class TeamManagerScreen extends StatefulWidget {
@@ -252,23 +254,39 @@ class _TeamManagerScreenState
                   CupertinoIcons.sportscourt_fill,
               title:
                   'Uniforme',
-              subtitle:
-                  _team.uniformDescription
-                          .trim()
-                          .isNotEmpty
-                      ? _team
-                          .uniformDescription
-                      : 'Registra la descripción del uniforme del equipo.',
-              onTap: () {
-                ScaffoldMessenger.of(
+              subtitle: _team.hasUniform
+                  ? uniformSummary(
+                      description:
+                          _team.uniformDescription,
+                      primary:
+                          _team.uniformPrimaryColor,
+                      secondary:
+                          _team.uniformSecondaryColor,
+                    )
+                  : 'Elige los colores de la playera y el short.',
+              onTap: () async {
+                final messenger =
+                    ScaffoldMessenger.of(context);
+
+                final updated =
+                    await showUniformEditor(
                   context,
-                ).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'La edición del uniforme será el siguiente apartado.',
-                    ),
-                  ),
+                  team: _team,
                 );
+
+                if (updated != null && mounted) {
+                  setState(() {
+                    _team = updated;
+                  });
+
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Uniforme guardado.',
+                      ),
+                    ),
+                  );
+                }
               },
             ),
 

@@ -386,6 +386,21 @@ service cloud.firestore {
           || (value.size() >= 2 && value.size() <= 20));
     }
 
+    // Uniforme: descripción hasta 80 caracteres y colores '#RRGGBB'.
+    function validTeamUniform(data) {
+      return (!('uniformDescription' in data)
+          || (data.uniformDescription is string
+            && data.uniformDescription.size() <= 80))
+        && (!('uniformPrimaryColor' in data)
+          || (data.uniformPrimaryColor is string
+            && (data.uniformPrimaryColor == ''
+              || data.uniformPrimaryColor.matches('#[0-9A-F]{6}'))))
+        && (!('uniformSecondaryColor' in data)
+          || (data.uniformSecondaryColor is string
+            && (data.uniformSecondaryColor == ''
+              || data.uniformSecondaryColor.matches('#[0-9A-F]{6}'))));
+    }
+
     function validTeamLogoUrl(value) {
       return value is string
         && (value.size() == 0
@@ -784,13 +799,17 @@ service cloud.firestore {
           .hasOnly([
             'name',
             'uniformDescription',
+            'uniformPrimaryColor',
+            'uniformSecondaryColor',
             'managerUserIds',
             'playerUserIds',
             'status',
             'lastManagerAssignmentId',
             'lastPlayerJoinCodeId',
             'updatedAt'
-          ]);
+          ])
+
+        && validTeamUniform(request.resource.data);
 
       // ----------------------------------------------------------
       // ENCARGADO YA REGISTRADO
@@ -827,8 +846,12 @@ service cloud.firestore {
           .hasOnly([
             'name',
             'uniformDescription',
+            'uniformPrimaryColor',
+            'uniformSecondaryColor',
             'updatedAt'
-          ]);
+          ])
+
+        && validTeamUniform(request.resource.data);
 
       // ----------------------------------------------------------
       // EDICIÓN VISUAL (NOMBRE CORTO Y ESCUDO)

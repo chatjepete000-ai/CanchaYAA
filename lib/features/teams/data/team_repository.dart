@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../domain/player_photo.dart';
 import '../domain/team_models.dart';
+import '../domain/team_uniform.dart';
 
 class TeamRepository {
   TeamRepository({
@@ -1283,6 +1284,28 @@ class TeamRepository {
   // obligatoria. firestore.rules solo deja cambiar userPhotoUrl
   // y updatedAt de la asignación activa del propio jugador.
   // ============================================================
+
+  /// Guarda el uniforme (encargado o administrador de la liga).
+  Future<void> updateUniform({
+    required Team team,
+    required String description,
+    required String primaryColor,
+    required String secondaryColor,
+  }) async {
+    final cleanDescription = cleanUniformDescription(description);
+
+    if (!isValidUniformColor(primaryColor) ||
+        !isValidUniformColor(secondaryColor)) {
+      throw ArgumentError('Color de uniforme no válido.');
+    }
+
+    await _teams.doc(team.id).update(<String, dynamic>{
+      'uniformDescription': cleanDescription,
+      'uniformPrimaryColor': primaryColor,
+      'uniformSecondaryColor': secondaryColor,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
 
   /// El usuario actual sale del equipo de [assignment].
   Future<void> leaveTeam(TeamAssignment assignment) async {

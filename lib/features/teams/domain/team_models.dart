@@ -118,6 +118,8 @@ class Team {
     this.shortName = '',
     this.logoUrl = '',
     this.uniformDescription = '',
+    this.uniformPrimaryColor = '',
+    this.uniformSecondaryColor = '',
     this.managerUserIds = const [],
     this.playerUserIds = const [],
   });
@@ -152,6 +154,17 @@ class Team {
 
   /// Descripción del uniforme.
   final String uniformDescription;
+
+  /// Color de la playera ('#RRGGBB' o '').
+  final String uniformPrimaryColor;
+
+  /// Color del short o detalles ('#RRGGBB' o '').
+  final String uniformSecondaryColor;
+
+  bool get hasUniform =>
+      uniformDescription.trim().isNotEmpty ||
+      uniformPrimaryColor.isNotEmpty ||
+      uniformSecondaryColor.isNotEmpty;
 
   final TeamStatus status;
 
@@ -250,6 +263,16 @@ class Team {
         data['uniformDescription'],
       ),
 
+      uniformPrimaryColor:
+          _readString(
+        data['uniformPrimaryColor'],
+      ),
+
+      uniformSecondaryColor:
+          _readString(
+        data['uniformSecondaryColor'],
+      ),
+
       status:
           TeamStatusX.fromValue(
         data['status'] as String?,
@@ -318,6 +341,8 @@ class Team {
     String? tournamentId,
     String? logoUrl,
     String? uniformDescription,
+    String? uniformPrimaryColor,
+    String? uniformSecondaryColor,
     TeamStatus? status,
     List<String>? managerUserIds,
     List<String>? playerUserIds,
@@ -341,6 +366,12 @@ class Team {
       uniformDescription:
           uniformDescription ??
               this.uniformDescription,
+      uniformPrimaryColor:
+          uniformPrimaryColor ??
+              this.uniformPrimaryColor,
+      uniformSecondaryColor:
+          uniformSecondaryColor ??
+              this.uniformSecondaryColor,
       status:
           status ??
               this.status,

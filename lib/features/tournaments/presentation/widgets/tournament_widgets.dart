@@ -35,9 +35,7 @@ const List<String> _months = <String>[
 ];
 
 /// Hora en formato de 12 horas: 6:00 PM.
-String formatMatchTime(
-  DateTime date,
-) {
+String formatMatchTime(DateTime date) {
   final local = date.toLocal();
   final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
   final minutes = local.minute.toString().padLeft(2, '0');
@@ -47,9 +45,7 @@ String formatMatchTime(
 }
 
 /// Fecha corta: sáb 14 nov.
-String formatMatchDay(
-  DateTime date,
-) {
+String formatMatchDay(DateTime date) {
   final local = date.toLocal();
 
   return '${_weekdays[local.weekday - 1]} '
@@ -58,19 +54,13 @@ String formatMatchDay(
 
 /// Escudo del equipo con respaldo genérico.
 class TeamCrest extends StatelessWidget {
-  const TeamCrest({
-    super.key,
-    required this.team,
-    this.size = 40,
-  });
+  const TeamCrest({super.key, required this.team, this.size = 40});
 
   final PublicTeam? team;
   final double size;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final logoUrl = team?.logoUrl.trim() ?? '';
 
@@ -86,9 +76,7 @@ class TeamCrest extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.primaryContainer,
         borderRadius: BorderRadius.circular(size * 0.3),
-        border: Border.all(
-          color: colors.primary.withValues(alpha: 0.12),
-        ),
+        border: Border.all(color: colors.primary.withValues(alpha: 0.12)),
       ),
       alignment: Alignment.center,
       child: logoUrl.isEmpty
@@ -132,15 +120,21 @@ class TournamentMatchCard extends StatelessWidget {
     super.key,
     required this.match,
     required this.teams,
+    this.highlighted = false,
+    this.onTap,
   });
 
   final TeamMatchSummary match;
   final Map<String, PublicTeam> teams;
 
+  /// true si juega un equipo del usuario: borde verde y etiqueta.
+  final bool highlighted;
+
+  /// Abre el detalle del partido (eventos), si existe.
+  final VoidCallback? onTap;
+
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
@@ -166,14 +160,17 @@ class TournamentMatchCard extends StatelessWidget {
           '${formatMatchDay(match.startsAt!)} · ${formatMatchTime(match.startsAt!)}';
     }
 
-    return Container(
+    final card = Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: highlighted
+            ? colors.primaryContainer.withValues(alpha: 0.35)
+            : colors.surface,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: colors.outlineVariant,
+          color: highlighted ? colors.primary : colors.outlineVariant,
+          width: highlighted ? 2 : 1,
         ),
         boxShadow: [
           BoxShadow(
@@ -185,6 +182,26 @@ class TournamentMatchCard extends StatelessWidget {
       ),
       child: Column(
         children: [
+          if (highlighted)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'Tu equipo',
+                  style: TextStyle(
+                    color: colors.onPrimary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
           Row(
             children: [
               Expanded(
@@ -241,22 +258,25 @@ class TournamentMatchCard extends StatelessWidget {
         ],
       ),
     );
+
+    if (onTap == null) return card;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: card,
+    );
   }
 }
 
 class _Side extends StatelessWidget {
-  const _Side({
-    required this.team,
-    required this.name,
-  });
+  const _Side({required this.team, required this.name});
 
   final PublicTeam? team;
   final String name;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     return Column(
       children: [
         TeamCrest(team: team, size: 46),
@@ -266,10 +286,7 @@ class _Side extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            height: 1.15,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w800, height: 1.15),
         ),
       ],
     );

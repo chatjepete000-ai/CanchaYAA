@@ -71,3 +71,49 @@ La tarjeta del jugador en **Equipos** tiene ahora **Salir del equipo**, con conf
 2. Registro: tocar el enlace del aviso de privacidad.
 3. Equipos → **Salir del equipo**: el equipo desaparece y el encargado deja de verte en la plantilla.
 4. Configuración → **Eliminar cuenta** con una cuenta de prueba: con la contraseña incorrecta no borra nada; con la correcta regresa al inicio de sesión y ya no puede entrar.
+
+## Parte 2 · Uniforme, escudo en la alineación, mis partidos y ficha pública
+
+### Uniforme
+
+- **Administrar equipo → Uniforme** abre una hoja con:
+  - colores de la **playera** y del **short y detalles** (paleta de 12 colores comunes);
+  - una descripción opcional de hasta 80 caracteres.
+- La playera se dibuja con código, con los colores elegidos.
+- Los jugadores la ven en la tarjeta de su equipo: "Uniforme: Playera rojo, short negro".
+- Campos en `teams`: `uniformDescription`, `uniformPrimaryColor` y `uniformSecondaryColor` (`#RRGGBB` o vacío). Solo los ve el equipo.
+- Reglas: el encargado y el administrador lo editan. Se valida el formato del color y el largo de la descripción, y no permite tocar la plantilla al mismo tiempo.
+
+### Escudo en la alineación exportada
+
+La tarjeta de la alineación muestra el escudo junto al nombre del equipo, y también sale en la imagen que se comparte.
+
+### Mis partidos resaltados en Torneos
+
+En el detalle del torneo, en Calendario y Resultados, los partidos de los equipos del usuario tienen borde verde y la etiqueta **Tu equipo**. "Ver calendario por día" también los resalta.
+
+### Ficha pública del equipo
+
+En **Torneos → detalle → Equipos**, tocar un equipo abre su ficha:
+
+- escudo grande, nombre, nombre corto y torneo;
+- posición en la tabla, puntos, PJ, G, E, P, GF, GC y DG;
+- racha de los últimos 5 partidos (G, E o P);
+- próximos partidos y resultados.
+
+**Decisión de privacidad:** la plantilla (nombres, fotos y correos de los jugadores) **no** se muestra en la ficha pública. Solo se usan `publicTeams`, la tabla y los partidos, que ya eran públicos.
+
+### Pruebas
+
+| Prueba | Resultado |
+|---|---|
+| `flutter test` | 115 aprobadas (6 nuevas: uniforme, ficha en 320 px, tarjeta resaltada) |
+| `firestore_uniform_rules_test.mjs` (nueva) | 8 casos |
+| `flutter build apk --debug` | Compila |
+
+### Guion en el teléfono
+
+1. Encargado: Administrar equipo → Uniforme → elegir rojo y negro → Guardar. El jugador lo ve en su tarjeta.
+2. Encargado: Alineación → Exportar → la imagen lleva el escudo.
+3. Jugador: Torneos → su torneo: sus partidos aparecen con "Tu equipo".
+4. Torneos → Equipos → tocar un rival: se ve su ficha sin datos de los jugadores.

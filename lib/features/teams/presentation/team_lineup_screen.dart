@@ -387,6 +387,7 @@ class _TeamLineupScreenState extends State<TeamLineupScreen> {
           key: _exportKey,
           child: _LineupCard(
             teamName: widget.team.displayName,
+            logoUrl: widget.team.logoUrl,
             formation: formation,
             positions: saved.positions,
             names: saved.playerNames,
@@ -492,6 +493,7 @@ class _TeamLineupScreenState extends State<TeamLineupScreen> {
           key: _exportKey,
           child: _LineupCard(
             teamName: widget.team.displayName,
+            logoUrl: widget.team.logoUrl,
             formation: formation,
             positions: _positions ?? formation.positions,
             names: names,
@@ -625,6 +627,7 @@ typedef _SlotBuilder = Widget Function(int index, Widget child);
 class _LineupCard extends StatelessWidget {
   const _LineupCard({
     required this.teamName,
+    this.logoUrl = '',
     required this.formation,
     required this.names,
     this.positions,
@@ -634,6 +637,9 @@ class _LineupCard extends StatelessWidget {
   });
 
   final String teamName;
+
+  /// Escudo del equipo (también sale en la imagen exportada).
+  final String logoUrl;
   final LineupFormation formation;
 
   /// Posiciones libres; si es null, el acomodo de la formación.
@@ -662,6 +668,32 @@ class _LineupCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              Container(
+                width: 34,
+                height: 34,
+                margin: const EdgeInsets.only(right: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: logoUrl.trim().startsWith('https://')
+                    ? Image.network(
+                        logoUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(
+                          CupertinoIcons.shield_fill,
+                          size: 20,
+                          color: Color(0xFF0B3D25),
+                        ),
+                      )
+                    : const Icon(
+                        CupertinoIcons.shield_fill,
+                        size: 20,
+                        color: Color(0xFF0B3D25),
+                      ),
+              ),
               Expanded(
                 child: Text(
                   teamName,

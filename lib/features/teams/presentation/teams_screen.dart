@@ -8,6 +8,8 @@ import 'face_photo_capture_screen.dart';
 import 'player_join_screen.dart';
 import 'team_lineup_screen.dart';
 import 'team_manager_screen.dart';
+import '../domain/team_uniform.dart';
+import 'widgets/team_uniform_widgets.dart';
 import 'widgets/team_match_panel.dart';
 
 class TeamsScreen extends StatefulWidget {
@@ -798,6 +800,34 @@ class _PlayerTeamCard
                             .onErrorContainer,
                       ),
                     ),
+                  ),
+                ],
+
+                if (team != null && team.hasUniform) ...[
+                  const SizedBox(
+                    height: 12,
+                  ),
+                  Row(
+                    children: [
+                      UniformShirt(
+                        primary:
+                            team.uniformPrimaryColor,
+                        secondary:
+                            team.uniformSecondaryColor,
+                        size: 30,
+                      ),
+                      const SizedBox(
+                        width: 10,
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Uniforme: ${uniformSummary(description: team.uniformDescription, primary: team.uniformPrimaryColor, secondary: team.uniformSecondaryColor)}',
+                          style: theme
+                              .textTheme
+                              .bodySmall,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
 
