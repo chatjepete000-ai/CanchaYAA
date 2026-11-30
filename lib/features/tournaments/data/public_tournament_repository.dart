@@ -66,6 +66,9 @@ class PublicTournamentRepository {
       'season': tournamentData['season'] ?? '',
       'format': tournamentData['format'],
       'status': tournamentData['status'],
+      // Desempates: solo si el torneo los tiene (deben ser iguales).
+      if (tournamentData['tiebreakers'] is List)
+        'tiebreakers': tournamentData['tiebreakers'],
     };
   }
 
@@ -90,10 +93,23 @@ class PublicTournamentRepository {
         await _publicTournaments.doc(tournamentId).get();
     final current = publicSnapshot.data();
 
+    bool same(dynamic a, dynamic b) {
+      if (a is List && b is List) {
+        if (a.length != b.length) return false;
+        for (var i = 0; i < a.length; i++) {
+          if (a[i] != b[i]) return false;
+        }
+        return true;
+      }
+      return a == b;
+    }
+
     if (current != null &&
         expected.entries.every(
-          (entry) => current[entry.key] == entry.value,
-        )) {
+          (entry) => same(current[entry.key], entry.value),
+        ) &&
+        (expected.containsKey('tiebreakers') ||
+            !current.containsKey('tiebreakers'))) {
       return;
     }
 

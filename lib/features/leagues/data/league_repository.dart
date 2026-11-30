@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../tournaments/data/public_tournament_repository.dart';
+import '../../tournaments/domain/tiebreakers.dart';
 import '../domain/league_models.dart';
 
 class LeagueRepository {
@@ -181,6 +182,90 @@ class LeagueRepository {
     await batch.commit();
 
     return document.id;
+  }
+
+  /// Crea una liga (solo administrador de plataforma, lo valida
+  /// firestore.rules). Quien la crea queda como su administrador.
+  Future<String> createLeague({
+    required String name,
+    required String city,
+    String organizationName = '',
+    String description = '',
+  }) async {
+    final user = _auth.currentUser;
+
+    if (user == null) throw StateError('Debes iniciar sesión.');
+
+    final cleanName = name.trim();
+    final cleanCity = city.trim();
+
+    if (cleanName.length < 3 || cleanName.length > 80) {
+      throw ArgumentError('El nombre debe tener de 3 a 80 caracteres.');
+    }
+
+    if (cleanCity.length < 2) {
+      throw ArgumentError('Escribe la ciudad de la liga.');
+    }
+
+    final ref = _leagues.doc();
+
+    await ref.set(<String, dynamic>{
+      'name': cleanName,
+      'organizationName': organizationName.trim(),
+      'city': cleanCity,
+      'description': description.trim(),
+      'status': 'active',
+      'adminUserIds': <String>[user.uid],
+      'createdByUserId': user.uid,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    return ref.id;
+  }
+
+  /// Cambia los criterios de desempate del torneo y su ficha pública
+  /// en el mismo batch (firestore.rules exige que coincidan).
+  Future<void> updateTournamentTiebreakers({
+    required String tournamentId,
+    required List<Tiebreaker> tiebreakers,
+  }) async {
+    if (tiebreakers.isEmpty || tiebreakers.length > 4) {
+      throw ArgumentError('Elige de 1 a 4 criterios.');
+    }
+
+    final values = tiebreakerValues(tiebreakers);
+
+    if (values.toSet().length != values.length) {
+      throw ArgumentError('Los criterios no se pueden repetir.');
+    }
+
+    final tournamentRef = _tournaments.doc(tournamentId);
+    final snapshot = await tournamentRef.get();
+    final data = snapshot.data();
+
+    if (!snapshot.exists || data == null) {
+      throw StateError('El torneo indicado no existe.');
+    }
+
+    final batch = _firestore.batch();
+
+    batch.update(tournamentRef, {
+      'tiebreakers': values,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    batch.set(
+      _publicTournaments.doc(tournamentId),
+      <String, dynamic>{
+        ...PublicTournamentRepository.publicDataFrom(
+          <String, dynamic>{...data, 'tiebreakers': values},
+        ),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+    );
+
+    await batch.commit();
   }
 
   Future<void> updateTournamentStatus({

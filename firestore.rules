@@ -23,6 +23,14 @@ service cloud.firestore {
         : '';
     }
 
+    // Administrador de plataforma (perfil activo con alcance platform).
+    function isPlatformAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.adminScope == 'platform'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+
     function isLeagueAdmin(leagueId) {
       return isSignedIn()
         && exists(
@@ -559,7 +567,32 @@ service cloud.firestore {
         && request.auth.uid
           in resource.data.adminUserIds;
 
-      allow create, update, delete: if false;
+      // El administrador de plataforma crea ligas desde la app y queda
+      // como su primer administrador. Editar o borrar sigue en la consola.
+      allow create: if isPlatformAdmin()
+        && request.resource.data.keys().hasAll(['name', 'organizationName',
+          'city', 'description', 'status', 'adminUserIds',
+          'createdByUserId', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'organizationName',
+          'city', 'description', 'status', 'adminUserIds',
+          'createdByUserId', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.organizationName is string
+        && request.resource.data.organizationName.size() <= 80
+        && request.resource.data.city is string
+        && request.resource.data.city.size() >= 2
+        && request.resource.data.city.size() <= 100
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 300
+        && request.resource.data.status == 'active'
+        && request.resource.data.adminUserIds == [request.auth.uid]
+        && request.resource.data.createdByUserId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update, delete: if false;
     }
 
     // ============================================================
@@ -603,8 +636,11 @@ service cloud.firestore {
             'season',
             'format',
             'status',
+            'tiebreakers',
             'updatedAt'
-          ]);
+          ])
+        && (!('tiebreakers' in request.resource.data)
+          || validTiebreakers(request.resource.data.tiebreakers));
 
       allow delete: if false;
     }
@@ -622,13 +658,24 @@ service cloud.firestore {
     // coincidir con el estado final de tournaments/{id}.
     // ============================================================
 
+    // Criterios de desempate: de 1 a 4, sin repetir.
+    function validTiebreakers(value) {
+      return value is list
+        && value.size() >= 1
+        && value.size() <= 4
+        && value.toSet().size() == value.size()
+        && value.toSet().hasOnly(['goal_difference', 'goals_for',
+          'head_to_head', 'wins']);
+    }
+
     function validPublicTournament(data, tournamentId) {
       let tournament = getAfter(/databases/$(database)/documents/tournaments/$(tournamentId)).data;
       return existsAfter(/databases/$(database)/documents/tournaments/$(tournamentId))
         && data.keys().hasAll(['leagueId', 'name', 'category', 'city',
           'season', 'format', 'status', 'updatedAt'])
         && data.keys().hasOnly(['leagueId', 'name', 'category', 'city',
-          'season', 'format', 'status', 'updatedAt'])
+          'season', 'format', 'status', 'tiebreakers', 'updatedAt'])
+        && data.get('tiebreakers', null) == tournament.get('tiebreakers', null)
         && data.leagueId == tournament.leagueId
         && data.name == tournament.name
         && data.category == tournament.category

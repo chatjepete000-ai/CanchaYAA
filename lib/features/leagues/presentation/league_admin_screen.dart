@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import '../../tournaments/presentation/tournament_schedule_screen.dart';
 import '../data/league_repository.dart';
 import '../domain/league_models.dart';
+import 'tiebreakers_sheet.dart';
+import '../../profile/data/profile_repository.dart';
+import '../../profile/domain/user_profile.dart';
+import 'create_league_screen.dart';
 import 'league_teams_screen.dart';
 
 class LeagueAdminScreen extends StatelessWidget {
@@ -17,6 +21,22 @@ class LeagueAdminScreen extends StatelessWidget {
 
     final repository = LeagueRepository();
 
+    return StreamBuilder<UserProfile?>(
+      stream: ProfileRepository().watchCurrentProfile(),
+      builder: (context, profileSnapshot) {
+        final canCreateLeague =
+            profileSnapshot.data?.isPlatformAdmin == true;
+
+        return _buildLeagues(context, repository, canCreateLeague);
+      },
+    );
+  }
+
+  Widget _buildLeagues(
+    BuildContext context,
+    LeagueRepository repository,
+    bool canCreateLeague,
+  ) {
     return StreamBuilder<List<League>>(
       stream: repository.watchManagedLeaguesForCurrentUser(),
       builder: (context, snapshot) {
@@ -37,12 +57,13 @@ class LeagueAdminScreen extends StatelessWidget {
         final leagues = snapshot.data ?? const <League>[];
 
         if (leagues.isEmpty) {
-          return const _NoManagedLeagues();
+          return _NoManagedLeagues(canCreateLeague: canCreateLeague);
         }
 
         return _LeagueAdminContent(
           leagues: leagues,
           repository: repository,
+          canCreateLeague: canCreateLeague,
         );
       },
     );
@@ -53,10 +74,12 @@ class _LeagueAdminContent extends StatefulWidget {
   const _LeagueAdminContent({
     required this.leagues,
     required this.repository,
+    this.canCreateLeague = false,
   });
 
   final List<League> leagues;
   final LeagueRepository repository;
+  final bool canCreateLeague;
 
   @override
   State<_LeagueAdminContent> createState() =>
@@ -105,6 +128,15 @@ class _LeagueAdminContentState extends State<_LeagueAdminContent> {
                 fontWeight: FontWeight.w900,
               ),
         ),
+        if (widget.canCreateLeague)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _openCreateLeague(context),
+              icon: const Icon(Icons.add_circle_outline),
+              label: const Text('Crear otra liga'),
+            ),
+          ),
         const SizedBox(height: 6),
         Text(
           'Gestiona tus ligas, torneos y equipos asignados.',
@@ -527,12 +559,46 @@ class _LeagueTournamentsScreen extends StatelessWidget {
                   isThreeLine: true,
                   // F05: cambiar el estado actualiza también la ficha
                   // pública (sección Torneos) en el mismo batch.
-                  trailing: PopupMenuButton<TournamentStatus>(
-                    tooltip: 'Cambiar estado',
+                  trailing: PopupMenuButton<String>(
+                    tooltip: 'Opciones del torneo',
                     icon: const Icon(Icons.more_vert),
-                    onSelected: (status) async {
+                    onSelected: (option) async {
                       final messenger =
                           ScaffoldMessenger.of(context);
+
+                      if (option == 'tiebreakers') {
+                        final picked = await showTiebreakersSheet(
+                          context,
+                          current: tournament.tiebreakers,
+                        );
+
+                        if (picked == null) return;
+
+                        try {
+                          await repository.updateTournamentTiebreakers(
+                            tournamentId: tournament.id,
+                            tiebreakers: picked,
+                          );
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text('Desempates actualizados.'),
+                            ),
+                          );
+                        } catch (_) {
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'No se pudieron guardar los desempates.',
+                              ),
+                            ),
+                          );
+                        }
+                        return;
+                      }
+
+                      final status = TournamentStatus.values.firstWhere(
+                        (s) => s.value == option,
+                      );
 
                       try {
                         await repository.updateTournamentStatus(
@@ -558,9 +624,14 @@ class _LeagueTournamentsScreen extends StatelessWidget {
                       }
                     },
                     itemBuilder: (context) => [
+                      const PopupMenuItem<String>(
+                        value: 'tiebreakers',
+                        child: Text('Criterios de desempate'),
+                      ),
+                      const PopupMenuDivider(),
                       for (final status in TournamentStatus.values)
-                        CheckedPopupMenuItem<TournamentStatus>(
-                          value: status,
+                        CheckedPopupMenuItem<String>(
+                          value: status.value,
                           checked: status == tournament.status,
                           child: Text(status.label),
                         ),
@@ -954,8 +1025,16 @@ class _AdminActionCard extends StatelessWidget {
   }
 }
 
+void _openCreateLeague(BuildContext context) {
+  Navigator.of(context).push(
+    MaterialPageRoute<bool>(builder: (_) => const CreateLeagueScreen()),
+  );
+}
+
 class _NoManagedLeagues extends StatelessWidget {
-  const _NoManagedLeagues();
+  const _NoManagedLeagues({this.canCreateLeague = false});
+
+  final bool canCreateLeague;
 
   @override
   Widget build(BuildContext context) {
@@ -995,6 +1074,14 @@ class _NoManagedLeagues extends StatelessWidget {
             ),
           ),
         ),
+        if (canCreateLeague) ...[
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: () => _openCreateLeague(context),
+            icon: const Icon(Icons.add_circle_outline),
+            label: const Text('Crear liga'),
+          ),
+        ],
       ],
     );
   }

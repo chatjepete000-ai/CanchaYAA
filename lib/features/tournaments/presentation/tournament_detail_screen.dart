@@ -132,6 +132,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
                   teamNames: {
                     for (final team in teams.values) team.id: team.displayName,
                   },
+                  tiebreakers: tournament.tiebreakers,
                 );
 
                 return StreamBuilder<Set<String>>(

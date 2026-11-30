@@ -1,3 +1,4 @@
+import 'tiebreakers.dart';
 import '../../leagues/domain/league_models.dart';
 
 // ================================================================
@@ -24,7 +25,11 @@ class PublicTournament {
     required this.format,
     required this.status,
     this.season = '',
+    this.tiebreakers = defaultTiebreakers,
   });
+
+  /// Criterios de desempate de la tabla (en orden).
+  final List<Tiebreaker> tiebreakers;
 
   final String id;
   final String leagueId;
@@ -71,6 +76,7 @@ class PublicTournament {
       status: TournamentStatusX.fromValue(
         data['status'] as String?,
       ),
+      tiebreakers: tiebreakersFrom(data['tiebreakers']),
     );
   }
 

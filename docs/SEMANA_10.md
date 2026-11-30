@@ -168,3 +168,44 @@ Se calculan con los eventos capturados. Sin eventos, la pestaña explica cómo s
 2. Borrar un evento y volver a agregarlo.
 3. Jugador: Torneos → detalle → tocar el partido: ve el resumen y no puede agregar nada.
 4. Pestaña Estadísticas: aparecen el goleador y las tarjetas.
+
+## Parte 4 · Desempates configurables y crear ligas desde la app
+
+### Criterios de desempate por torneo
+
+- **Admin → liga → torneos → ⋮ → Criterios de desempate**: el administrador elige de 1 a 4 criterios y los ordena con las flechas.
+  - Diferencia de goles.
+  - Goles a favor.
+  - **Enfrentamiento directo:** cuenta solo los partidos entre los equipos empatados (puntos, luego diferencia y luego goles de ese mini torneo).
+  - Más partidos ganados.
+- Siempre se aplican primero los **puntos** y al final el **nombre**, para que el orden nunca sea al azar.
+- Sin configurar, todo funciona como antes: diferencia de goles y goles a favor.
+- Se guarda en `tournaments/{id}.tiebreakers` y, en el mismo batch, en `publicTournaments/{id}.tiebreakers`. La tabla de Torneos lo usa.
+- Reglas: lista de 1 a 4 criterios conocidos y sin repetir. La copia pública debe ser idéntica a la del torneo.
+
+### Crear ligas desde la app
+
+- Un **administrador de plataforma** (perfil con `adminScope: platform` y `status: active`) ve **Crear liga** en la pestaña Admin. Escribe nombre, ciudad, organización y descripción, y queda como administrador de la liga.
+- Reglas: solo el administrador de plataforma crea, y siempre con él mismo como único administrador inicial. Los nombres y textos tienen límites de largo. Editar o borrar ligas sigue siendo en la consola.
+
+**Agregar otro administrador a una liga (consola de Firebase):**
+
+1. Firestore → `users` → busca el documento de la persona (su UID está en Authentication).
+2. Cambia `role` a `admin` y `adminScope` a `league`.
+3. Firestore → `leagues/{id}` → agrega su UID al arreglo `adminUserIds`.
+
+**Nombrar a un administrador de plataforma:** igual que lo anterior, pero con `adminScope` en `platform`. Hazlo solo con cuentas de confianza.
+
+### Pruebas
+
+| Prueba | Resultado |
+|---|---|
+| `flutter test` | 126 aprobadas (5 nuevas de desempates, incluido el enfrentamiento directo) |
+| `firestore_leagues_tiebreakers_rules_test.mjs` (nueva) | 17 casos |
+| `flutter build apk --debug` | Compila |
+
+### Guion en el teléfono
+
+1. Administrador: en un torneo con dos equipos empatados en puntos, poner **Enfrentamiento directo** primero y revisar que la tabla cambie.
+2. Restablecer los criterios: vuelve el orden de siempre.
+3. Con una cuenta `adminScope: platform`: Admin → Crear liga. La liga nueva aparece en la lista.

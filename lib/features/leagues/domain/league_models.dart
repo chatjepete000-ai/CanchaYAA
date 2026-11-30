@@ -1,3 +1,5 @@
+import '../../tournaments/domain/tiebreakers.dart';
+
 enum LeagueStatus {
   active,
   inactive,
@@ -154,7 +156,11 @@ class Tournament {
     required this.format,
     required this.status,
     this.season = '',
+    this.tiebreakers = defaultTiebreakers,
   });
+
+  /// Criterios de desempate de la tabla (en orden).
+  final List<Tiebreaker> tiebreakers;
 
   final String id;
   final String leagueId;
@@ -182,6 +188,7 @@ class Tournament {
       status: TournamentStatusX.fromValue(
         data['status'] as String?,
       ),
+      tiebreakers: tiebreakersFrom(data['tiebreakers']),
     );
   }
 
