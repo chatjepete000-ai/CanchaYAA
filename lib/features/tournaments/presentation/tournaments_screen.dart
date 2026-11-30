@@ -2,9 +2,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/clean_ui.dart';
 import '../../../core/widgets/empty_state_card.dart';
 import '../../leagues/domain/league_models.dart';
 import '../../location/data/location_controller.dart';
+import '../../location/domain/user_location.dart';
 import '../data/public_tournament_repository.dart';
 import '../domain/public_tournament.dart';
 import 'tournament_detail_screen.dart';
@@ -25,110 +27,177 @@ class TournamentsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    final header = <Widget>[
-      Text(
-        'Torneos',
-        style: theme.textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        'Calendario, resultados y tabla de posiciones.',
-        style: theme.textTheme.bodyMedium,
-      ),
-      const SizedBox(height: 20),
-    ];
-
     // Las pruebas de widgets no inicializan Firebase.
     if (Firebase.apps.isEmpty) {
-      return ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          ...header,
-          const EmptyStateCard(
-            icon: Icons.emoji_events_outlined,
-            title: 'Sin torneos registrados',
-            message: 'Aquí aparecerán calendario, resultados y '
-                'posiciones de cada torneo.',
-          ),
-        ],
-      );
+      return const TournamentsView(tournaments: <PublicTournament>[]);
     }
 
     return StreamBuilder<List<PublicTournament>>(
       stream: PublicTournamentRepository().watchListedTournaments(),
       builder: (context, snapshot) {
-        final Widget content;
-
-        if (snapshot.hasError) {
-          content = const EmptyStateCard(
-            icon: CupertinoIcons.exclamationmark_triangle,
-            title: 'No se pudieron cargar los torneos',
-            message: 'Revisa tu conexión e inténtalo de nuevo.',
-          );
-        } else if (!snapshot.hasData) {
-          content = const Padding(
-            padding: EdgeInsets.all(32),
-            child: Center(
-              child: CircularProgressIndicator(),
-            ),
-          );
-        } else if (snapshot.data!.isEmpty) {
-          content = const EmptyStateCard(
-            icon: Icons.emoji_events_outlined,
-            title: 'Sin torneos registrados',
-            message: 'Cuando un administrador publique un torneo, '
-                'aparecerá aquí.',
-          );
-        } else {
-          // Los torneos de la ciudad elegida aparecen primero.
-          content = ListenableBuilder(
-            listenable: LocationController.instance,
-            builder: (context, _) {
-              final location = LocationController.instance.current;
-              final tournaments = [...snapshot.data!]
-                ..sort((a, b) {
-                  final localA = location.matchesCity(a.city);
-                  final localB = location.matchesCity(b.city);
-
-                  if (localA != localB) return localA ? -1 : 1;
-
-                  return a.name.toLowerCase().compareTo(
-                        b.name.toLowerCase(),
-                      );
-                });
-
-              return Column(
-                children: [
-                  for (final tournament in tournaments)
-                    _TournamentCard(
-                      tournament: tournament,
-                      inMyCity: location.matchesCity(tournament.city),
-                    ),
-                ],
-              );
-            },
-          );
-        }
-
-        return ListView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-          children: [
-            ...header,
-            content,
-          ],
+        return ListenableBuilder(
+          listenable: LocationController.instance,
+          builder: (context, _) => TournamentsView(
+            tournaments: snapshot.data,
+            error: snapshot.hasError,
+            isInMyCity: (tournament) => LocationController.instance.current
+                .matchesCity(tournament.city),
+          ),
         );
       },
     );
   }
 }
 
-class _TournamentCard extends StatelessWidget {
-  const _TournamentCard({
+/// Filtros de la lista de torneos.
+enum TournamentFilter { all, myCity, active, upcoming, finished }
+
+extension TournamentFilterX on TournamentFilter {
+  String get label {
+    switch (this) {
+      case TournamentFilter.all:
+        return 'Todos';
+      case TournamentFilter.myCity:
+        return 'En tu ciudad';
+      case TournamentFilter.active:
+        return 'En curso';
+      case TournamentFilter.upcoming:
+        return 'Próximamente';
+      case TournamentFilter.finished:
+        return 'Finalizados';
+    }
+  }
+
+  bool matches(PublicTournament t, bool inMyCity) {
+    switch (this) {
+      case TournamentFilter.all:
+        return true;
+      case TournamentFilter.myCity:
+        return inMyCity;
+      case TournamentFilter.active:
+        return t.status == TournamentStatus.active;
+      case TournamentFilter.upcoming:
+        return t.status == TournamentStatus.draft ||
+            t.status == TournamentStatus.registration;
+      case TournamentFilter.finished:
+        return t.status == TournamentStatus.finished;
+    }
+  }
+}
+
+/// Lista de torneos con el diseño "Limpio" (sin Firebase, para poder
+/// probarla). [tournaments] null = cargando.
+class TournamentsView extends StatefulWidget {
+  const TournamentsView({
+    super.key,
+    required this.tournaments,
+    this.error = false,
+    this.isInMyCity,
+  });
+
+  final List<PublicTournament>? tournaments;
+  final bool error;
+  final bool Function(PublicTournament tournament)? isInMyCity;
+
+  @override
+  State<TournamentsView> createState() => _TournamentsViewState();
+}
+
+class _TournamentsViewState extends State<TournamentsView> {
+  String _query = '';
+  TournamentFilter _filter = TournamentFilter.all;
+
+  bool _local(PublicTournament t) => widget.isInMyCity?.call(t) ?? false;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.tournaments;
+
+    final Widget content;
+
+    if (widget.error) {
+      content = const EmptyStateCard(
+        icon: CupertinoIcons.exclamationmark_triangle,
+        title: 'No se pudieron cargar los torneos',
+        message: 'Revisa tu conexión e inténtalo de nuevo.',
+      );
+    } else if (data == null) {
+      content = const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    } else if (data.isEmpty) {
+      content = const EmptyStateCard(
+        icon: Icons.emoji_events_outlined,
+        title: 'Sin torneos registrados',
+        message: 'Cuando un administrador publique un torneo, '
+            'aparecerá aquí.',
+      );
+    } else {
+      final query = normalizePlaceName(_query);
+
+      // Los de la ciudad elegida primero; después por nombre.
+      final list = data
+          .where((t) => _filter.matches(t, _local(t)))
+          .where(
+            (t) =>
+                query.isEmpty ||
+                normalizePlaceName('${t.name} ${t.category} ${t.city}')
+                    .contains(query),
+          )
+          .toList()
+        ..sort((a, b) {
+          final localA = _local(a), localB = _local(b);
+          if (localA != localB) return localA ? -1 : 1;
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+
+      content = list.isEmpty
+          ? const EmptyStateCard(
+              icon: CupertinoIcons.search,
+              title: 'Sin resultados',
+              message: 'Prueba con otro nombre o cambia el filtro.',
+            )
+          : Column(
+              children: [
+                for (final tournament in list)
+                  _TournamentRow(
+                    tournament: tournament,
+                    inMyCity: _local(tournament),
+                  ),
+              ],
+            );
+    }
+
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+      children: [
+        const CleanHeader(
+          title: 'Torneos',
+          subtitle: 'Calendario, resultados, tabla y estadísticas.',
+        ),
+        const SizedBox(height: 16),
+        CleanSearchField(
+          hint: 'Nombre, categoría o ciudad',
+          onChanged: (value) => setState(() => _query = value),
+        ),
+        const SizedBox(height: 8),
+        CleanTabs(
+          labels: [for (final f in TournamentFilter.values) f.label],
+          selected: _filter.index,
+          onSelected: (i) =>
+              setState(() => _filter = TournamentFilter.values[i]),
+        ),
+        const SizedBox(height: 6),
+        content,
+      ],
+    );
+  }
+}
+
+class _TournamentRow extends StatelessWidget {
+  const _TournamentRow({
     required this.tournament,
     this.inMyCity = false,
   });
@@ -138,162 +207,49 @@ class _TournamentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
     final details = <String>[
       tournament.format.label,
       if (tournament.category.isNotEmpty) tournament.category,
       if (tournament.city.isNotEmpty) tournament.city,
     ];
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => TournamentDetailScreen(
-                  tournament: tournament,
-                ),
-              ),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: colors.outlineVariant),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    CupertinoIcons.star_circle_fill,
-                    color: colors.primary,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tournament.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        details.join(' · '),
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _StatusChip(status: tournament.status),
-                          if (inMyCity) const _MyCityChip(),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  CupertinoIcons.chevron_right,
-                  color: colors.outline,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({
-    required this.status,
-  });
-
-  final TournamentStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
     // "Borrador" es un término administrativo; para el público se
     // muestra como "Próximamente".
-    final label = status == TournamentStatus.draft
+    final statusLabel = tournament.status == TournamentStatus.draft
         ? 'Próximamente'
-        : status.label;
+        : tournament.status.label;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: colors.primary,
-          fontWeight: FontWeight.w800,
-          fontSize: 12,
-        ),
-      ),
-    );
-  }
-}
+    final statusColor = switch (tournament.status) {
+      TournamentStatus.active => cleanGreen,
+      TournamentStatus.finished => const Color(0xFF5B6B62),
+      _ => const Color(0xFF1565C0),
+    };
 
-class _MyCityChip extends StatelessWidget {
-  const _MyCityChip();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE9B72B).withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            CupertinoIcons.location_fill,
-            size: 12,
-            color: colors.onSurface,
+    return CleanRow(
+      leading: const CleanIconBox(icon: CupertinoIcons.star_circle_fill),
+      title: tournament.name,
+      subtitle: details.join(' · '),
+      badges: [
+        CleanBadge(label: statusLabel, color: statusColor),
+        if (inMyCity)
+          const CleanBadge(
+            label: 'En tu ciudad',
+            color: Color(0xFF8A6A00),
+            icon: CupertinoIcons.location_fill,
           ),
-          const SizedBox(width: 4),
-          Text(
-            'En tu ciudad',
-            style: TextStyle(
-              color: colors.onSurface,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
-            ),
+        if (tournament.season.isNotEmpty)
+          CleanBadge(
+            label: tournament.season,
+            color: const Color(0xFF5B6B62),
           ),
-        ],
-      ),
+      ],
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => TournamentDetailScreen(tournament: tournament),
+          ),
+        );
+      },
     );
   }
 }

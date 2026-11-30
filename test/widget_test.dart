@@ -17,7 +17,7 @@ void main() {
     expect(find.text('Inicio'), findsOneWidget);
     expect(find.text('Equipos'), findsWidgets);
     expect(find.text('Torneos'), findsWidgets);
-    final explore = find.text('Explorar canchas en Montemorelos');
+    final explore = find.text('Canchas cerca de Montemorelos');
     await tester.scrollUntilVisible(
       explore,
       250,

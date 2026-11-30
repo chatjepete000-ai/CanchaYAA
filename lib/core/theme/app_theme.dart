@@ -27,6 +27,8 @@ abstract final class AppTheme {
     );
 
     return ThemeData(
+      // Tipografía de la marca para toda la app (assets/fonts/poppins).
+      fontFamily: 'Poppins',
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: colorScheme,
@@ -165,6 +167,8 @@ abstract final class AppTheme {
     );
 
     return ThemeData(
+      // Tipografía de la marca para toda la app (assets/fonts/poppins).
+      fontFamily: 'Poppins',
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: colorScheme,

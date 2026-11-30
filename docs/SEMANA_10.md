@@ -209,3 +209,54 @@ Se calculan con los eventos capturados. Sin eventos, la pestaña explica cómo s
 1. Administrador: en un torneo con dos equipos empatados en puntos, poner **Enfrentamiento directo** primero y revisar que la tabla cambie.
 2. Restablecer los criterios: vuelve el orden de siempre.
 3. Con una cuenta `adminScope: platform`: Admin → Crear liga. La liga nueva aparece en la lista.
+
+## Parte 5 · Diseño "Limpio" en Inicio, Torneos y la bandeja, y fuente Poppins
+
+### Poppins en toda la app
+
+- La fuente va dentro de la app, en `assets/fonts/poppins/` (6 pesos y la licencia OFL), así que funciona sin internet.
+- `AppTheme.light()` y `AppTheme.dark()` usan `fontFamily: 'Poppins'`.
+
+### Componentes compartidos
+
+`lib/core/widgets/clean_ui.dart` reúne los componentes de la plantilla elegida, para que todas las pantallas se vean igual en modo claro y oscuro:
+
+- `CleanHeader`, `CleanSearchField` y `CleanTabs` (pestañas subrayadas);
+- `CleanBadge` (etiquetas suaves);
+- `CleanRow` (fila con línea inferior) y `CleanIconBox`.
+
+### Torneos
+
+- Título grande, buscador por nombre, categoría o ciudad, y pestañas **Todos · En tu ciudad · En curso · Próximamente · Finalizados**.
+- Filas con estado de colores (En curso, Inscripciones, Finalizado…), la etiqueta "En tu ciudad" y la temporada.
+
+### Bandeja de avisos
+
+- Título "Avisos", resumen en un recuadro suave, y filas planas separadas por línea.
+- Pestañas para filtrar: **Todos · Sin leer · Partidos · Resultados**.
+
+### Inicio (además del diseño: ahora muestra datos reales)
+
+En la revisión se encontró que Inicio mostraba textos fijos ("0 pendientes", "Sin equipo activo", "Aún no tienes partidos programados"), que la tarjeta de invitaciones decía "Después conectaremos esta tarjeta…" y que la barra de búsqueda no hacía nada. Ahora:
+
+- **Próximo partido:** el siguiente partido programado del equipo del usuario (rival, día, hora y cancha). Si no tiene equipo, o su equipo no tiene partido, lo explica. Es una tarjeta verde con líneas de cancha dibujadas con código, sin foto.
+- **Accesos rápidos:** Mi equipo y Torneos cambian de pestaña; Canchas abre el explorador.
+- **Tu actividad:** su equipo, sus invitaciones pendientes (reales), los torneos de su ciudad y las canchas cercanas.
+- **Buscar:** la barra abre una búsqueda de torneos, equipos y canchas, sin importar acentos ni mayúsculas. Un equipo abre su torneo; una cancha, su ficha.
+- Ya no se usan las fotos `hero_match.jpg`, `map_preview.jpg`, `trofeo_dorado_estadio.png` ni `escuadra_acero_luces_verdes.png` en Inicio. Los archivos se conservan en `assets/images/home/` por si se quieren usar después.
+
+### Pruebas
+
+| Prueba | Resultado |
+|---|---|
+| `flutter test` | 129 aprobadas (3 nuevas: filtros de Torneos en 320 px, búsqueda sin acentos e Inicio sin equipo). Se actualizó la prueba de navegación al texto nuevo de Inicio. |
+| Capturas de revisión | Torneos e Inicio en claro y oscuro, con Poppins real (generadas en el entorno de desarrollo; no se suben). |
+| `flutter build apk --debug` | Compila |
+
+### Guion en el teléfono
+
+1. Revisar que toda la app use la letra Poppins.
+2. Inicio: si eres jugador con un partido programado, aparece en la tarjeta verde. Tocar Mi equipo o Torneos cambia de pestaña.
+3. Tocar la barra de búsqueda, escribir parte del nombre de un torneo o una cancha y abrir el resultado.
+4. Torneos: probar las pestañas y el buscador.
+5. Campanita: probar las pestañas Sin leer, Partidos y Resultados.

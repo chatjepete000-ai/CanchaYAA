@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../data/notification_repository.dart';
+import '../../../core/widgets/clean_ui.dart';
 import '../domain/app_notification.dart';
 
 const Color _notificationGreen = Color(0xFF0E9F57);
@@ -19,6 +20,35 @@ class NotificationCenterScreen extends StatefulWidget {
 
 class _NotificationCenterScreenState
     extends State<NotificationCenterScreen> {
+  /// Filtro de la bandeja (pestañas de la plantilla "Limpio").
+  int _filter = 0;
+
+  static const List<String> _filterLabels = <String>[
+    'Todos',
+    'Sin leer',
+    'Partidos',
+    'Resultados',
+  ];
+
+  bool _passesFilter(AppNotification notification) {
+    switch (_filter) {
+      case 1:
+        return notification.unread;
+      case 2:
+        return const {
+          AppNotificationType.matchCreated,
+          AppNotificationType.matchUpdated,
+          AppNotificationType.matchReminder,
+          AppNotificationType.matchPostponed,
+          AppNotificationType.matchCancelled,
+        }.contains(notification.type);
+      case 3:
+        return notification.type == AppNotificationType.resultPublished;
+      default:
+        return true;
+    }
+  }
+
   final NotificationRepository _repository =
       NotificationRepository();
 
@@ -164,7 +194,8 @@ class _NotificationCenterScreenState
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Notificaciones',
+          'Avisos',
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           StreamBuilder<int>(
@@ -267,9 +298,8 @@ class _NotificationCenterScreenState
                     return const _EmptyNotificationsState();
                   }
 
-                  final groups =
-                      _groupNotifications(
-                    notifications,
+                  final groups = _groupNotifications(
+                    notifications.where(_passesFilter).toList(),
                   );
 
                   return ListView(
@@ -283,13 +313,22 @@ class _NotificationCenterScreenState
                     ),
                     children: [
                       _NotificationSummaryCard(
-                        notifications:
-                            notifications,
+                        notifications: notifications,
                       ),
-
-                      const SizedBox(
-                        height: 24,
+                      const SizedBox(height: 10),
+                      CleanTabs(
+                        labels: _filterLabels,
+                        selected: _filter,
+                        onSelected: (index) => setState(() => _filter = index),
                       ),
+                      const SizedBox(height: 18),
+                      if (groups.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Center(
+                            child: Text('Nada por aquí con este filtro.'),
+                          ),
+                        ),
 
                       for (final group
                           in groups) ...[
@@ -458,17 +497,9 @@ class _NotificationSummaryCard
           const EdgeInsets.all(
         18,
       ),
-      decoration:
-          BoxDecoration(
-        color: colors.surface,
-        borderRadius:
-            BorderRadius.circular(
-          20,
-        ),
-        border: Border.all(
-          color:
-              colors.outlineVariant,
-        ),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
@@ -620,24 +651,6 @@ class _NotificationGroupTitle
 
     return Row(
       children: [
-        Container(
-          width: 4,
-          height: 16,
-          decoration:
-              BoxDecoration(
-            color:
-                _notificationGreen,
-            borderRadius:
-                BorderRadius.circular(
-              2,
-            ),
-          ),
-        ),
-
-        const SizedBox(
-          width: 9,
-        ),
-
         Text(
           title,
           style: TextStyle(
@@ -675,21 +688,12 @@ class _NotificationGroupCard
         Theme.of(context)
             .colorScheme;
 
+    // Plantilla "Limpio": filas planas separadas por línea.
     return Container(
-      decoration:
-          BoxDecoration(
-        color: colors.surface,
-        borderRadius:
-            BorderRadius.circular(
-          18,
-        ),
-        border: Border.all(
-          color:
-              colors.outlineVariant,
-        ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
       ),
-      clipBehavior:
-          Clip.antiAlias,
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           for (var index = 0;

@@ -101,6 +101,8 @@ class _HomeShellState extends State<HomeShell> {
     final screens = <Widget>[
       OverviewScreen(
         themeController: widget.themeController,
+        onOpenTeams: () => _selectTab(1),
+        onOpenTournaments: () => _selectTab(2),
       ),
       TeamsScreen(
         // Torneos es la tercera pestaña (índice 2).

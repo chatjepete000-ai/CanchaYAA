@@ -41,3 +41,21 @@ flutter:
   assets:
     - assets/images/auth/
     - assets/images/home/
+
+  # Poppins (SIL Open Font License 1.1, ver assets/fonts/poppins/OFL.txt).
+  # Va dentro de la app: funciona sin internet.
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/poppins/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/poppins/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/poppins/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/poppins/Poppins-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/poppins/Poppins-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/poppins/Poppins-Black.ttf
+          weight: 900
