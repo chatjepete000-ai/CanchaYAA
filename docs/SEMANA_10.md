@@ -260,3 +260,61 @@ En la revisión se encontró que Inicio mostraba textos fijos ("0 pendientes", "
 3. Tocar la barra de búsqueda, escribir parte del nombre de un torneo o una cancha y abrir el resultado.
 4. Torneos: probar las pestañas y el buscador.
 5. Campanita: probar las pestañas Sin leer, Partidos y Resultados.
+
+## Parte 6 · Reportes de errores, avisos con la app cerrada y archivos más pequeños
+
+### Reportes de errores (Firebase Crashlytics)
+
+- `firebase_crashlytics` registra los errores de Flutter y de la plataforma en Android e iOS (`lib/main.dart`).
+- **Está desactivado en modo de depuración**, para no mezclar las pruebas del equipo con los errores de los usuarios. Se activa en la versión de publicación.
+- Gradle: plugin `com.google.firebase.crashlytics` 3.0.6 y `google-services` actualizado a 4.4.2, que es lo que pide el plugin.
+- **Lo que tienes que hacer:** en la consola de Firebase, abre Crashlytics y presiona "Habilitar". Los errores aparecen ahí unos minutos después de ocurrir.
+
+### Avisos push con la app totalmente cerrada (lista, requiere el plan Blaze)
+
+- `functions/src/index.ts`: la función `sendInboxPush` se ejecuta cada vez que se crea un aviso en `notifications/`. Lo envía por FCM a los teléfonos del destinatario (`users/{uid}/pushDevices`, con `enabled` en true) y borra los tokens inválidos.
+  - No envía los recordatorios locales, porque el teléfono ya los programa.
+  - Marca el mensaje con `source: inbox`, y la app abierta lo omite para no mostrar el aviso dos veces.
+- Se comprobó que compila (TypeScript sin errores). No se pudo probar el envío real: requiere el plan Blaze y credenciales del proyecto.
+- **Para activarlo** (en tu computadora):
+  1. Cambia el proyecto de Firebase al plan **Blaze**. Tiene una capa gratuita amplia; conviene poner una alerta de presupuesto.
+  2. Instala y compila la función: `cd functions`, luego `npm install` y luego `npm run build`.
+  3. Despliégala: `firebase deploy --only functions`.
+- `firebase deploy --only firestore:rules` sigue funcionando igual en el plan gratuito. Lo único que no debes correr en el plan Spark es `firebase deploy` sin `--only`.
+
+### Archivos grandes divididos
+
+`tool/split_widgets.py` movió los widgets privados de apoyo de 10 pantallas a archivos `*_parts.dart` (con `part of`), **sin cambiar ninguna línea de código**. Se comprobó que cada pantalla conserva exactamente las mismas líneas:
+
+| Pantalla | Antes | Archivo principal ahora |
+|---|---|---|
+| `overview_screen.dart` | 2,230 | 66 (+ `overview_screen_parts.dart`) |
+| `profile_screen.dart` | 2,412 | 194 |
+| `teams_screen.dart` | 1,899 | 274 |
+| `notification_center_screen.dart` | 1,567 | 472 |
+| `team_calendar_screen.dart` | 2,113 | 506 |
+| `account_settings_screen.dart` | 2,430 | 949 |
+| `tournament_schedule_screen.dart` | 1,715 | 1,084 |
+| `player_join_screen.dart` | 1,399 | 1,091 |
+| `courts_screen.dart` | 1,647 | 1,201 |
+| `team_manager_screen.dart` | 2,750 | 2,019 |
+
+`team_manager_screen.dart` sigue grande porque casi todo está dentro de un solo `State`. Dividirlo más implica reescribir lógica, y conviene hacerlo cuando se vuelva a modificar esa pantalla.
+
+### Pruebas finales de la semana
+
+| Prueba | Resultado |
+|---|---|
+| `flutter analyze` | Sin problemas |
+| `flutter test` | **129 aprobadas** |
+| Reglas en el emulador (12 suites) | **256 casos aprobados** |
+| `flutter build apk --release` | Compila (126 MB; para la tienda usa `flutter build appbundle`, que genera descargas más pequeñas por teléfono) |
+| `tsc` de `functions/` | Sin errores |
+
+### Lo que falta y solo puede hacer el propietario
+
+1. Desplegar las reglas: `firebase deploy --only firestore:rules`.
+2. Escribir el nombre del responsable y el correo de contacto en `lib/core/config/app_info.dart` y `docs/PRIVACIDAD.md`.
+3. Probar en el teléfono con los guiones de cada parte de este documento.
+4. Para publicar: crear la llave y seguir `docs/PUBLICAR_PLAY_STORE.md`.
+5. Opcional: habilitar Crashlytics en la consola y pasar al plan Blaze para los avisos con la app cerrada.
