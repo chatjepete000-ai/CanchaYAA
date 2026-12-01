@@ -1,0 +1,12 @@
+{
+  "name": "canchaya-respaldo",
+  "private": true,
+  "type": "module",
+  "description": "Respaldo de Firestore de CanchaYA a un archivo JSON (gratis, plan Spark).",
+  "scripts": {
+    "respaldo": "node respaldo_firestore.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0"
+  }
+}
